@@ -3,3 +3,6 @@ __pycache__/
 downloads/
 *.pyc
 .env
+
+private-cookies.txt
+cookies.txt
