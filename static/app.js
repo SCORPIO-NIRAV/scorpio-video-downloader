@@ -27,9 +27,7 @@ button.addEventListener("click", async () => {
     if (!response.ok) throw new Error(data.error || "Could not start download.");
     await poll(data.task_id);
   } catch (err) {
-    statusText.textContent = "Unable to process link";
-    resultText.textContent = err.message;
-    button.disabled = false;
+    showError(err.message);
   }
 });
 
@@ -37,6 +35,7 @@ async function poll(id) {
   for (let i = 0; i < 180; i++) {
     const response = await fetch(`/api/status/${id}`);
     const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Download task expired. Please start again.");
     if (data.status === "done") {
       statusText.textContent = "Your file is ready";
       resultText.innerHTML = `${escapeHtml(data.title)} · <a href="${data.download_url}">DOWNLOAD FILE ↓</a>`;
@@ -47,6 +46,12 @@ async function poll(id) {
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
   throw new Error("Processing timed out. Please try again.");
+}
+
+function showError(message) {
+  statusText.textContent = "Unable to process link";
+  resultText.textContent = message;
+  button.disabled = false;
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
