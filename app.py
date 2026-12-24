@@ -1,4 +1,6 @@
 import os
+import json
+import re
 import uuid
 import shutil
 import threading
@@ -306,15 +308,58 @@ def preview_link():
             headers={"User-Agent": "SCORPIO-Video-Downloader/1.0"},
             timeout=12,
         )
-        if response.status_code != 200:
-            return jsonify(error="YouTube could not provide preview details for this link. Check that the video is public and the URL is correct."), 400
-        info = response.json()
+        if response.status_code == 200:
+            info = response.json()
+            return jsonify(
+                platform="youtube",
+                title=info.get("title", "YouTube video"),
+                author=info.get("author_name", "YouTube creator"),
+                thumbnail=info.get("thumbnail_url", ""),
+                url=canonical_url,
+                metadata_source="oembed",
+            )
+
+        # Public-page fallback: inspect only non-sensitive player metadata.
+        # No browser cookies are accepted, stored, or forwarded, and no stream
+        # URLs or signature data are extracted or returned.
+        page = requests.get(
+            canonical_url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; SCORPIOPreview/1.0)"},
+            timeout=12,
+        )
+        if page.status_code != 200:
+            return jsonify(error="YouTube could not provide public preview details for this link."), 400
+
+        match = re.search(
+            r"ytInitialPlayerResponse\\s*=\\s*(\\{.*?\\})\\s*;",
+            page.text,
+            re.DOTALL,
+        )
+        if not match:
+            return jsonify(error="YouTube did not expose public player metadata for this video."), 400
+
+        try:
+            player = json.loads(match.group(1))
+        except ValueError:
+            return jsonify(error="YouTube returned unreadable public player metadata."), 502
+
+        details = player.get("videoDetails") or {}
+        thumbs = ((details.get("thumbnail") or {}).get("thumbnails") or [])
+        thumbnail = thumbs[-1].get("url", "") if thumbs else ""
+        if not details.get("title"):
+            status = (player.get("playabilityStatus") or {}).get("status", "")
+            if status in {"LOGIN_REQUIRED", "UNPLAYABLE", "AGE_CHECK_REQUIRED"}:
+                return jsonify(error="This video is not available for public preview. Sign-in or age restrictions may apply."), 400
+            return jsonify(error="Public video details were not available."), 400
+
         return jsonify(
             platform="youtube",
-            title=info.get("title", "YouTube video"),
-            author=info.get("author_name", "YouTube creator"),
-            thumbnail=info.get("thumbnail_url", ""),
+            title=details.get("title", "YouTube video"),
+            author=details.get("author", "YouTube creator"),
+            thumbnail=thumbnail,
             url=canonical_url,
+            metadata_source="public_player_response",
+            is_live=bool(details.get("isLiveContent", False)),
         )
     except requests.RequestException:
         return jsonify(error="Could not reach YouTube to load preview details. Please try again."), 502
