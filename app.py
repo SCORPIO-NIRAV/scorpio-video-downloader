@@ -4,9 +4,11 @@ import shutil
 import threading
 import time
 import ipaddress
+import socket
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 
+import requests
 from flask import Flask, render_template, request, jsonify, send_file, abort
 import yt_dlp
 
@@ -16,8 +18,6 @@ DOWNLOAD_DIR.mkdir(exist_ok=True)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
-
-# Temporary in-memory jobs. Use Redis/a durable queue for multi-worker production.
 TASKS = {}
 LOCK = threading.Lock()
 TASK_TTL_SECONDS = 2 * 60 * 60
@@ -26,21 +26,41 @@ ALLOWED_DOMAINS = {
     "tiktok.com", "x.com", "twitter.com",
 }
 ALLOWED_QUALITIES = {"best", "1080", "720", "480", "audio"}
+MAX_FILE_BYTES = 500 * 1024 * 1024
 
 
-def valid_url(raw):
+def public_http_url(raw):
+    """Allow only public HTTP(S) hosts; reject local/private destinations."""
     try:
         parsed = urlparse(raw.strip())
         host = (parsed.hostname or "").lower().rstrip(".")
         if parsed.scheme not in ("http", "https") or not host or parsed.username or parsed.password:
             return False
-        # Only supported platforms; do not accept arbitrary URLs or literal IP addresses.
-        try:
-            ipaddress.ip_address(host)
+        if parsed.port not in (None, 80, 443):
             return False
+        try:
+            ip = ipaddress.ip_address(host)
+            return ip.is_global
         except ValueError:
             pass
+        addresses = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+        return bool(addresses) and all(ipaddress.ip_address(item[4][0]).is_global for item in addresses)
+    except Exception:
+        return False
+
+
+def platform_url(raw):
+    try:
+        host = (urlparse(raw).hostname or "").lower().rstrip(".")
         return any(host == domain or host.endswith("." + domain) for domain in ALLOWED_DOMAINS)
+    except Exception:
+        return False
+
+
+def direct_media_url(raw):
+    try:
+        path = urlparse(raw).path.lower()
+        return path.endswith((".mp4", ".m4v", ".webm", ".mov"))
     except Exception:
         return False
 
@@ -59,7 +79,6 @@ def cleanup_expired():
                    and task.get("status") != "processing"]
     for tid in expired:
         cleanup_task(tid)
-    # Also remove abandoned directories left by a restarted process.
     for folder in DOWNLOAD_DIR.iterdir():
         try:
             if folder.is_dir() and folder.stat().st_mtime < cutoff:
@@ -68,47 +87,118 @@ def cleanup_expired():
             pass
 
 
-def run_download(task_id, url, quality):
+def download_direct_media(url, task_dir):
+    current = url
+    response = None
+    headers = {"User-Agent": "SCORPIO-Video-Downloader/1.0"}
+    for _ in range(6):
+        if not public_http_url(current):
+            raise RuntimeError("This direct link is not a safe public HTTP(S) address.")
+        response = requests.get(current, headers=headers, stream=True, timeout=(10, 30),
+                                allow_redirects=False)
+        if response.is_redirect or response.is_permanent_redirect:
+            location = response.headers.get("Location")
+            response.close()
+            if not location:
+                raise RuntimeError("The media server returned an invalid redirect.")
+            current = urljoin(current, location)
+            continue
+        break
+    else:
+        raise RuntimeError("Too many redirects while opening the media link.")
+
+    try:
+        if response.status_code >= 400:
+            raise RuntimeError(f"Media server returned HTTP {response.status_code}.")
+        content_type = response.headers.get("Content-Type", "").split(";")[0].lower()
+        if not (content_type.startswith("video/") or content_type == "application/octet-stream"):
+            raise RuntimeError("This link did not return a video file. Use a direct MP4/WebM file URL.")
+        length = int(response.headers.get("Content-Length") or 0)
+        if length > MAX_FILE_BYTES:
+            raise RuntimeError("The video is larger than the 500 MB limit.")
+        ext = Path(urlparse(current).path).suffix.lower()
+        if ext not in (".mp4", ".m4v", ".webm", ".mov"):
+            ext = ".mp4"
+        output = task_dir / ("scorpio-video" + ext)
+        total = 0
+        with output.open("wb") as stream:
+            for chunk in response.iter_content(chunk_size=1024 * 256):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > MAX_FILE_BYTES:
+                    raise RuntimeError("The video is larger than the 500 MB limit.")
+                stream.write(chunk)
+        if total == 0:
+            raise RuntimeError("The direct video file is empty.")
+        return output
+    finally:
+        response.close()
+
+
+def friendly_error(exc, is_platform):
+    message = str(exc)
+    low = message.lower()
+    if is_platform and ("sign in to confirm" in low or "not a bot" in low or "cookies" in low):
+        return ("YouTube is asking for sign-in / bot verification. This hosting server cannot "
+                "complete that check. Try an authorized direct MP4/WebM file link, or use "
+                "YouTube Studio / Google Takeout to download your own original video.")
+    if "private" in low or "not a safe public" in low:
+        return "This link points to a private or unsupported network address. Use a public media link."
+    if "timed out" in low or "timeout" in low:
+        return "The source server took too long to respond. Please try again later."
+    if "unsupported url" in low:
+        return "This platform link is not currently supported by the source extractor."
+    return message[:300] or "Download failed. Please check the link and try again."
+
+
+def run_download(task_id, url, quality, is_platform):
     task_dir = DOWNLOAD_DIR / task_id
     task_dir.mkdir(exist_ok=True)
     try:
-        formats = {
-            "best": "bestvideo*+bestaudio/best",
-            "1080": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
-            "720": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
-            "480": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
-            "audio": "bestaudio/best",
-        }
-        opts = {
-            "format": formats[quality],
-            "outtmpl": str(task_dir / "%(title).100s-%(id)s.%(ext)s"),
-            "noplaylist": True,
-            "quiet": True,
-            "no_warnings": True,
-            "merge_output_format": "mp4" if quality != "audio" else "mp3",
-            "restrictfilenames": True,
-            "max_filesize": 500 * 1024 * 1024,
-            "socket_timeout": 20,
-        }
-        if quality == "audio":
-            opts["postprocessors"] = [{
-                "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"
-            }]
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            title = info.get("title", "Your video")
-        outputs = [p for p in task_dir.iterdir()
-                   if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
-        if not outputs:
-            raise RuntimeError("No downloadable file was produced.")
-        chosen = max(outputs, key=lambda p: p.stat().st_size)
+        if not is_platform:
+            chosen = download_direct_media(url, task_dir)
+            title = chosen.name
+        else:
+            formats = {
+                "best": "bestvideo*+bestaudio/best",
+                "1080": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+                "720": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+                "480": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
+                "audio": "bestaudio/best",
+            }
+            opts = {
+                "format": formats[quality],
+                "outtmpl": str(task_dir / "%(title).100s-%(id)s.%(ext)s"),
+                "noplaylist": True,
+                "quiet": True,
+                "no_warnings": True,
+                "merge_output_format": "mp4" if quality != "audio" else "mp3",
+                "restrictfilenames": True,
+                "max_filesize": MAX_FILE_BYTES,
+                "socket_timeout": 20,
+            }
+            if quality == "audio":
+                opts["postprocessors"] = [{
+                    "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"
+                }]
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+                title = info.get("title", "Your video")
+            outputs = [p for p in task_dir.iterdir()
+                       if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
+            if not outputs:
+                raise RuntimeError("No downloadable file was produced.")
+            chosen = max(outputs, key=lambda p: p.stat().st_size)
+
         with LOCK:
             TASKS[task_id].update(status="done", title=title, filename=chosen.name,
                                   created_at=time.time())
     except Exception as exc:
         shutil.rmtree(task_dir, ignore_errors=True)
         with LOCK:
-            TASKS[task_id].update(status="error", message=str(exc)[:350],
+            TASKS[task_id].update(status="error",
+                                  message=friendly_error(exc, is_platform),
                                   created_at=time.time())
 
 
@@ -123,14 +213,16 @@ def create_download():
     data = request.get_json(silent=True) or {}
     url = (data.get("url") or "").strip()
     quality = data.get("quality", "best")
-    if not valid_url(url):
-        return jsonify(error="Please enter a valid public link from a supported platform."), 400
+    is_platform = platform_url(url)
+    is_direct = direct_media_url(url) and public_http_url(url)
+    if not (is_platform or is_direct):
+        return jsonify(error=("Enter a supported platform link or a direct public MP4, M4V, MOV or WebM file URL.")), 400
     if quality not in ALLOWED_QUALITIES:
         return jsonify(error="Please select a supported quality."), 400
     task_id = uuid.uuid4().hex
     with LOCK:
         TASKS[task_id] = {"status": "processing", "created_at": time.time()}
-    threading.Thread(target=run_download, args=(task_id, url, quality), daemon=True).start()
+    threading.Thread(target=run_download, args=(task_id, url, quality, is_platform), daemon=True).start()
     return jsonify(task_id=task_id)
 
 
@@ -159,8 +251,6 @@ def get_file(task_id):
         abort(404)
     response = send_file(path, as_attachment=True, download_name=path.name,
                          conditional=True, max_age=0)
-    # The browser receives the attachment and saves it on the user's device.
-    # Remove the server's temporary copy once the response has finished/closed.
     response.call_on_close(lambda: cleanup_task(task_id))
     return response
 
