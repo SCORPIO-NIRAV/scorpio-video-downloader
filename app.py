@@ -184,8 +184,10 @@ def run_download(task_id, url, quality, is_platform):
                 "merge_output_format": "mp4" if quality != "audio" else "mp3",
                 "restrictfilenames": True,
                 "max_filesize": MAX_FILE_BYTES,
-                "socket_timeout": 20,
-                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "retries": 5,
+                "fragment_retries": 10,
+                "socket_timeout": 30,
+                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
             }
             if quality == "audio":
                 opts["postprocessors"] = [{
