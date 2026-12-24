@@ -257,3 +257,35 @@ def get_file(task_id):
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
+
+
+@app.post("/api/preview")
+def preview_link():
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    youtube_hosts = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtube-nocookie.com"}
+    if parsed.scheme not in ("http", "https") or host not in youtube_hosts:
+        return jsonify(error="For now, preview supports public YouTube watch links only."), 400
+    try:
+        response = requests.get(
+            "https://www.youtube.com/oembed",
+            params={"url": url, "format": "json"},
+            headers={"User-Agent": "SCORPIO-Video-Downloader/1.0"},
+            timeout=12,
+        )
+        if response.status_code != 200:
+            return jsonify(error="YouTube could not provide preview details for this link. Check that the video is public and the URL is correct."), 400
+        info = response.json()
+        return jsonify(
+            platform="youtube",
+            title=info.get("title", "YouTube video"),
+            author=info.get("author_name", "YouTube creator"),
+            thumbnail=info.get("thumbnail_url", ""),
+            url=url,
+        )
+    except requests.RequestException:
+        return jsonify(error="Could not reach YouTube to load preview details. Please try again."), 502
+    except ValueError:
+        return jsonify(error="YouTube returned an invalid preview response."), 502
