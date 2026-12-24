@@ -278,13 +278,31 @@ def preview_link():
     url = (data.get("url") or "").strip()
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower().rstrip(".")
-    youtube_hosts = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtube-nocookie.com"}
+    youtube_hosts = {"youtube.com", "www.youtube.com", "m.youtube.com",
+                     "music.youtube.com", "youtu.be", "www.youtu.be",
+                     "youtube-nocookie.com", "www.youtube-nocookie.com"}
     if parsed.scheme not in ("http", "https") or host not in youtube_hosts:
-        return jsonify(error="For now, preview supports public YouTube watch links only."), 400
+        return jsonify(error="Preview supports public YouTube links only."), 400
+
+    # Normalize common YouTube URL shapes without accepting browser session cookies.
+    video_id = None
+    if host.endswith("youtu.be"):
+        video_id = parsed.path.strip("/").split("/")[0]
+    elif parsed.path == "/watch":
+        from urllib.parse import parse_qs
+        video_id = (parse_qs(parsed.query).get("v") or [None])[0]
+    else:
+        parts = [part for part in parsed.path.split("/") if part]
+        if len(parts) >= 2 and parts[0] in {"shorts", "embed", "live"}:
+            video_id = parts[1]
+
+    if not video_id or not __import__("re").fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        return jsonify(error="Enter a valid YouTube video URL."), 400
+    canonical_url = "https://www.youtube.com/watch?v=" + video_id
     try:
         response = requests.get(
             "https://www.youtube.com/oembed",
-            params={"url": url, "format": "json"},
+            params={"url": canonical_url, "format": "json"},
             headers={"User-Agent": "SCORPIO-Video-Downloader/1.0"},
             timeout=12,
         )
@@ -296,7 +314,7 @@ def preview_link():
             title=info.get("title", "YouTube video"),
             author=info.get("author_name", "YouTube creator"),
             thumbnail=info.get("thumbnail_url", ""),
-            url=url,
+            url=canonical_url,
         )
     except requests.RequestException:
         return jsonify(error="Could not reach YouTube to load preview details. Please try again."), 502
