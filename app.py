@@ -57,6 +57,14 @@ def platform_url(raw):
         return False
 
 
+def is_youtube_url(raw):
+    try:
+        host = (urlparse(raw).hostname or "").lower().rstrip(".")
+        return host in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"}
+    except Exception:
+        return False
+
+
 def direct_media_url(raw):
     try:
         path = urlparse(raw).path.lower()
@@ -215,6 +223,8 @@ def create_download():
     quality = data.get("quality", "best")
     is_platform = platform_url(url)
     is_direct = direct_media_url(url) and public_http_url(url)
+    if is_youtube_url(url) and quality != "audio":
+        return jsonify(error="YouTube links are audio-only here. Select Audio (MP3)."), 400
     if not (is_platform or is_direct):
         return jsonify(error=("Enter a supported platform link or a direct public MP4, M4V, MOV or WebM file URL.")), 400
     if quality not in ALLOWED_QUALITIES:
