@@ -4,6 +4,7 @@ import shutil
 import threading
 import time
 import ipaddress
+import hmac
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -68,7 +69,7 @@ def cleanup_expired():
             pass
 
 
-def run_download(task_id, url, quality):
+def run_download(task_id, url, quality, private_mode=False):
     task_dir = DOWNLOAD_DIR / task_id
     task_dir.mkdir(exist_ok=True)
     try:
@@ -90,6 +91,16 @@ def run_download(task_id, url, quality):
             "max_filesize": 500 * 1024 * 1024,
             "socket_timeout": 20,
         }
+        if private_mode:
+            cookie_text = os.environ.get("INSTAGRAM_COOKIES", "").strip()
+            if not cookie_text:
+                raise RuntimeError("Private Mode is not configured. Add INSTAGRAM_COOKIES in the server environment.")
+            cookie_path = task_dir / "private-cookies.txt"
+            cookie_path.write_text(cookie_text, encoding="utf-8")
+            opts["cookiefile"] = str(cookie_path)
+            opts["retries"] = 3
+            opts["fragment_retries"] = 10
+            opts["user_agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
         if quality == "audio":
             opts["postprocessors"] = [{
                 "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"
@@ -123,14 +134,23 @@ def create_download():
     data = request.get_json(silent=True) or {}
     url = (data.get("url") or "").strip()
     quality = data.get("quality", "best")
+    private_mode = bool(data.get("private_mode"))
     if not valid_url(url):
         return jsonify(error="Please enter a valid public link from a supported platform."), 400
     if quality not in ALLOWED_QUALITIES:
         return jsonify(error="Please select a supported quality."), 400
+    if private_mode:
+        owner_password = os.environ.get("SCORPIO_OWNER_PASSWORD", "")
+        supplied_password = str(data.get("private_password") or "")
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+        if not owner_password or not hmac.compare_digest(supplied_password, owner_password):
+            return jsonify(error="Private Mode owner password is incorrect or not configured."), 401
+        if not (host == "instagram.com" or host.endswith(".instagram.com")):
+            return jsonify(error="Private Mode is currently only for Instagram links."), 400
     task_id = uuid.uuid4().hex
     with LOCK:
         TASKS[task_id] = {"status": "processing", "created_at": time.time()}
-    threading.Thread(target=run_download, args=(task_id, url, quality), daemon=True).start()
+    threading.Thread(target=run_download, args=(task_id, url, quality, private_mode), daemon=True).start()
     return jsonify(task_id=task_id)
 
 
