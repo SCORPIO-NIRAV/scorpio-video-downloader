@@ -108,6 +108,8 @@ def run_download(task_id, url, quality, private_mode=False):
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
             title = info.get("title", "Your video")
+        if private_mode:
+            (task_dir / "private-cookies.txt").unlink(missing_ok=True)
         outputs = [p for p in task_dir.iterdir()
                    if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
         if not outputs:
