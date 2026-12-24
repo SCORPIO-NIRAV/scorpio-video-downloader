@@ -31,7 +31,7 @@ urlInput.addEventListener("input", updateQualityForPlatform);
 urlInput.addEventListener("change", updateQualityForPlatform);
 
 pasteBtn.addEventListener("click", async () => {
-  try { urlInput.value = await navigator.clipboard.readText(); }
+  try { urlInput.value = await navigator.clipboard.readText(); updateQualityForPlatform(); }
   catch { urlInput.focus(); showMessage("Paste the copied video link into the box."); }
 });
 
