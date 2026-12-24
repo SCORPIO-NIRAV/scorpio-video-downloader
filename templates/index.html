@@ -3,66 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#070b14">
-  <title>SCORPIO • Video Downloader</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>SCORPIO Video Downloader</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="glow glow-a"></div><div class="glow glow-b"></div>
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-mark">♏</span><span>SCORPIO<span class="brand-sub">VIDEO TOOLS</span></span></a>
-    <span class="status"><i></i> SYSTEM READY</span>
+    <a class="brand" href="/"><span class="brand-mark">♏</span><span>SCORPIO <small>VIDEO DOWNLOADER</small></span></a>
+    <span class="secure">● ONLINE TOOL</span>
   </header>
   <main>
     <section class="hero">
-      <div class="eyebrow"><span></span> FAST • SIMPLE • SECURE</div>
-      <h1>SCORPIO <span>VIDEO DOWNLOADER</span></h1>
-      <p class="hero-copy">Paste a supported social-media link and try downloading an accessible video.</p>
-      <section class="panel">
-        <label for="videoUrl">VIDEO URL</label>
+      <div class="eyebrow">FAST • FREE • EASY TO USE</div>
+      <h1>Video Downloader</h1>
+      <p class="intro">Download videos from supported social platforms with a simple link.</p>
+      <section class="download-panel">
+        <label for="videoUrl">PASTE YOUR VIDEO LINK</label>
         <div class="url-wrap">
-          <span class="link-icon">↗</span>
-          <input id="videoUrl" type="url" placeholder="Paste Instagram, Facebook, X, Threads, TikTok or YouTube link..." autocomplete="url">
+          <span class="url-symbol">↗</span>
+          <input id="videoUrl" type="url" placeholder="Paste video URL here..." autocomplete="url">
           <button class="paste-btn" id="pasteBtn" type="button">PASTE</button>
         </div>
-        <div class="actions">
-          <button class="preview-btn" id="previewBtn" type="button">PREVIEW LINK</button>
+        <div class="primary-actions">
+          <button class="preview-btn" id="previewBtn" type="button">CHECK LINK</button>
+          <button class="download-btn" id="downloadBtn" type="button">↓ DOWNLOAD</button>
         </div>
         <section class="preview-card" id="previewCard" hidden>
           <img id="previewThumb" alt="Video thumbnail">
           <div class="preview-info">
-            <div class="preview-label">VIDEO DETAILS</div>
+            <div class="preview-label">LINK DETAILS</div>
             <h2 id="previewTitle"></h2>
             <p id="previewAuthor"></p>
-            <a id="previewOpen" target="_blank" rel="noopener noreferrer">OPEN SOURCE VIDEO ↗</a>
+            <a id="previewOpen" target="_blank" rel="noopener noreferrer">OPEN SOURCE ↗</a>
           </div>
         </section>
-        <div class="controls">
-          <div class="quality-wrap">
-            <label for="quality">QUALITY / FORMAT</label>
-            <select id="quality">
-              <option value="best">Best available</option>
-              <option value="1080">Up to 1080p</option>
-              <option value="720">Up to 720p</option>
-              <option value="480">Up to 480p</option>
-              <option value="audio">Audio (MP3)</option>
-            </select>
-          </div>
-          <button class="download-btn" id="downloadBtn" type="button"><span>↓</span> GET DOWNLOAD</button>
+        <div class="quality-row">
+          <label for="quality">FORMAT / QUALITY</label>
+          <select id="quality">
+            <option value="best">Best available video</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="audio">Audio MP3</option>
+          </select>
         </div>
         <div class="progress-area" id="progressArea" hidden>
-          <div class="progress-top"><span id="statusText">Preparing your download…</span><span class="pulse"></span></div>
+          <div class="progress-top"><span id="statusText">Preparing download…</span><span class="pulse"></span></div>
           <div class="progress-track"><div class="progress-bar"></div></div>
           <p id="resultText"></p>
         </div>
-        <p class="fineprint">Download only videos you own or have permission to save. YouTube preview shows public video details; it does not bypass YouTube restrictions.</p>
+        <p class="fineprint">Only download content you own or have permission to save. Availability depends on each platform. YouTube is audio-only in SCORPIO.</p>
       </section>
     </section>
     <section class="platforms">
-      <div class="section-kicker">SUPPORTED INPUTS</div>
+      <h2>SUPPORTED PLATFORMS</h2>
+      <p>Choose a platform, copy its public video link, and paste it above.</p>
       <div class="platform-grid">
-        <div class="platform"><b class="ig">◎</b><span>Instagram</span></div>
-        <div class="platform"><b class="fb">f</b><span>Facebook</span></div>
+        <div class="platform"><b class="ig">◎</b><span>Instagram Reels</span></div>
+        <div class="platform"><b class="fb">f</b><span>Facebook Video</span></div>
         <div class="platform"><b class="xx">𝕏</b><span>X / Twitter</span></div>
         <div class="platform"><b class="tk">♪</b><span>TikTok</span></div>
         <div class="platform"><b class="th">＠</b><span>Threads</span></div>
@@ -70,10 +68,10 @@
         <div class="platform"><b class="mp">MP4</b><span>Direct MP4</span></div>
         <div class="platform"><b class="mp">WEBM</b><span>Direct WebM</span></div>
       </div>
-      <p class="platform-note">YouTube links are audio-only (MP3). Instagram, Facebook, X, Threads and TikTok video links are attempted when publicly accessible and supported. Private, login-protected, age-restricted or DRM-protected media may not work.</p>
+      <p class="platform-note">Private, login-protected, age-restricted or DRM-protected content may not be available. Platform support is subject to source access and terms.</p>
     </section>
   </main>
-  <footer><span>SCORPIO VIDEO DOWNLOADER</span><span>INDEPENDENT PROJECT • 2026</span></footer>
+  <footer><span>♏ SCORPIO VIDEO DOWNLOADER</span><span>INDEPENDENT PROJECT</span></footer>
   <script src="/static/app.js"></script>
 </body>
 </html>
