@@ -169,7 +169,7 @@ def run_download(task_id, url, quality, is_platform):
             title = chosen.name
         else:
             formats = {
-                "best": "bestvideo*+bestaudio/best",
+                "best": "bestvideo+bestaudio/best",
                 "1080": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
                 "720": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
                 "480": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
@@ -185,6 +185,7 @@ def run_download(task_id, url, quality, is_platform):
                 "restrictfilenames": True,
                 "max_filesize": MAX_FILE_BYTES,
                 "socket_timeout": 20,
+                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             }
             if quality == "audio":
                 opts["postprocessors"] = [{
