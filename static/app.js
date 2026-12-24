@@ -7,6 +7,28 @@ const area = document.getElementById("progressArea");
 const statusText = document.getElementById("statusText");
 const resultText = document.getElementById("resultText");
 const previewCard = document.getElementById("previewCard");
+const qualityLabel = document.querySelector('label[for="quality"]');
+
+function isYouTubeLink(raw) {
+  try {
+    const host = new URL(raw).hostname.toLowerCase().replace(/^www\./, "");
+    return ["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host);
+  } catch { return false; }
+}
+
+function updateQualityForPlatform() {
+  const youtube = isYouTubeLink(urlInput.value.trim());
+  [...quality.options].forEach(option => { option.disabled = youtube && option.value !== "audio"; });
+  if (youtube) {
+    quality.value = "audio";
+    qualityLabel.textContent = "YOUTUBE AUDIO ONLY";
+  } else {
+    qualityLabel.textContent = "QUALITY / FORMAT";
+  }
+}
+
+urlInput.addEventListener("input", updateQualityForPlatform);
+urlInput.addEventListener("change", updateQualityForPlatform);
 
 pasteBtn.addEventListener("click", async () => {
   try { urlInput.value = await navigator.clipboard.readText(); }
@@ -32,7 +54,7 @@ previewBtn.addEventListener("click", async () => {
     document.getElementById("previewOpen").href = data.url;
     previewCard.hidden = false;
     if (data.platform === "youtube") {
-      showMessage("YouTube link identified. This preview does not download the video. For your own uploads, use YouTube Studio or Google Takeout to obtain the original file.");
+      showMessage("YouTube link detected: SCORPIO will offer audio (MP3) only. Video download is disabled for YouTube.");
     } else {
       showMessage("Link preview ready.");
     }
@@ -47,6 +69,7 @@ previewBtn.addEventListener("click", async () => {
 button.addEventListener("click", async () => {
   const url = urlInput.value.trim();
   if (!url) { urlInput.focus(); return; }
+  updateQualityForPlatform();
   button.disabled = true;
   area.hidden = false;
   statusText.textContent = "Preparing your download…";
@@ -54,7 +77,7 @@ button.addEventListener("click", async () => {
   try {
     const response = await fetch("/api/download", {
       method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({url, quality: quality.value})
+      body: JSON.stringify({url, quality: isYouTubeLink(url) ? "audio" : quality.value})
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not start download.");
