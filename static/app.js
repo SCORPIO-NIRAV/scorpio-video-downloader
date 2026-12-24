@@ -16,6 +16,7 @@ function isYouTubeLink(raw) {
   } catch { return false; }
 }
 
+let previousWasYouTube = false;
 function updateQualityForPlatform() {
   const youtube = isYouTubeLink(urlInput.value.trim());
   [...quality.options].forEach(option => { option.disabled = youtube && option.value !== "audio"; });
@@ -23,8 +24,11 @@ function updateQualityForPlatform() {
     quality.value = "audio";
     qualityLabel.textContent = "YOUTUBE AUDIO ONLY";
   } else {
+    // Reset the forced YouTube-only audio choice when switching to another platform.
+    if (previousWasYouTube) quality.value = "best";
     qualityLabel.textContent = "QUALITY / FORMAT";
   }
+  previousWasYouTube = youtube;
 }
 
 urlInput.addEventListener("input", updateQualityForPlatform);
