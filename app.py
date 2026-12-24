@@ -23,7 +23,7 @@ LOCK = threading.Lock()
 TASK_TTL_SECONDS = 2 * 60 * 60
 ALLOWED_DOMAINS = {
     "youtube.com", "youtu.be", "instagram.com", "facebook.com", "fb.watch",
-    "tiktok.com", "x.com", "twitter.com",
+    "tiktok.com", "x.com", "twitter.com", "threads.net",
 }
 ALLOWED_QUALITIES = {"best", "1080", "720", "480", "audio"}
 MAX_FILE_BYTES = 500 * 1024 * 1024
