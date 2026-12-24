@@ -146,14 +146,14 @@ def download_direct_media(url, task_dir):
         response.close()
 
 
-def friendly_error(exc, is_platform):
+def friendly_error(exc, is_platform, is_youtube=False):
     message = str(exc)
     low = message.lower()
     if "this content isn't available to everyone" in low or "can't be seen by certain audiences" in low:
         return ("Instagram is restricting this Reel for some audiences, or it requires an eligible "
                 "viewer session. Try another publicly accessible Reel. SCORPIO cannot access private "
                 "or audience-restricted content.")
-    if is_platform and ("sign in to confirm" in low or "not a bot" in low or "cookies" in low):
+    if is_youtube and ("sign in to confirm" in low or "not a bot" in low or "cookies" in low):
         return ("YouTube is asking for sign-in / bot verification. This hosting server cannot "
                 "complete that check. Try an authorized direct MP4/WebM file link, or use "
                 "YouTube Studio / Google Takeout to download your own original video.")
@@ -215,7 +215,7 @@ def run_download(task_id, url, quality, is_platform):
         shutil.rmtree(task_dir, ignore_errors=True)
         with LOCK:
             TASKS[task_id].update(status="error",
-                                  message=friendly_error(exc, is_platform),
+                                  message=friendly_error(exc, is_platform, is_youtube_url(url)),
                                   created_at=time.time())
 
 
