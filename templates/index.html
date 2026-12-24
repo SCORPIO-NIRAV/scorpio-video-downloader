@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070b14">
+  <title>SCORPIO • Video Downloader</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="glow glow-a"></div><div class="glow glow-b"></div>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">♏</span><span>SCORPIO<span class="brand-sub">VIDEO TOOLS</span></span></a>
+    <span class="status"><i></i> SYSTEM READY</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span></span> FAST • SIMPLE • SECURE</div>
+      <h1>VIDEO <span>DOWNLOADER</span></h1>
+      <p class="hero-copy">Your media, in one place. Paste a supported video link to get started.</p>
+      <section class="panel">
+        <label for="videoUrl">VIDEO URL</label>
+        <div class="url-wrap">
+          <span class="link-icon">↗</span>
+          <input id="videoUrl" type="url" placeholder="Paste your video link here..." autocomplete="url">
+          <button class="paste-btn" id="pasteBtn" type="button">PASTE</button>
+        </div>
+        <div class="controls">
+          <div class="quality-wrap">
+            <label for="quality">QUALITY / FORMAT</label>
+            <select id="quality">
+              <option value="best">Best available</option>
+              <option value="1080">Up to 1080p</option>
+              <option value="720">Up to 720p</option>
+              <option value="480">Up to 480p</option>
+              <option value="audio">Audio (MP3)</option>
+            </select>
+          </div>
+          <button class="download-btn" id="downloadBtn" type="button"><span>↓</span> GET DOWNLOAD</button>
+        </div>
+        <div class="progress-area" id="progressArea" hidden>
+          <div class="progress-top"><span id="statusText">Preparing your download…</span><span class="pulse"></span></div>
+          <div class="progress-track"><div class="progress-bar"></div></div>
+          <p id="resultText"></p>
+        </div>
+        <p class="fineprint">Only download videos you own or have permission to save. Platform terms and copyright laws apply.</p>
+      </section>
+    </section>
+
+    <section class="platforms">
+      <div class="section-kicker">SUPPORTED SOURCES</div>
+      <div class="platform-grid">
+        <div class="platform"><b class="ig">◎</b><span>Instagram</span></div>
+        <div class="platform"><b class="yt">▶</b><span>YouTube</span></div>
+        <div class="platform"><b class="fb">f</b><span>Facebook</span></div>
+        <div class="platform"><b class="tk">♪</b><span>TikTok</span></div>
+        <div class="platform"><b class="xx">𝕏</b><span>X / Twitter</span></div>
+        <div class="platform"><b class="mp">MP4</b><span>Direct media</span></div>
+      </div>
+      <p class="platform-note">Availability depends on the source, access permissions and platform restrictions. Private, login-protected or DRM-protected media may not work.</p>
+    </section>
+  </main>
+
+  <footer><span>SCORPIO VIDEO DOWNLOADER</span><span>INDEPENDENT PROJECT • 2026</span></footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
