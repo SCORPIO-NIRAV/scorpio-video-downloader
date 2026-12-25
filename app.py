@@ -91,30 +91,16 @@ def run_download(task_id, url, quality, private_mode=False):
             "max_filesize": 500 * 1024 * 1024,
             "socket_timeout": 20,
         }
-        host = (urlparse(url).hostname or "").lower().rstrip(".")
-        is_instagram = host == "instagram.com" or host.endswith(".instagram.com")
-        is_youtube = host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com")
-        is_instagram_story = is_instagram and "/stories/" in urlparse(url).path.lower()
-        use_instagram_cookies = private_mode or is_instagram_story
-        cookie_path = None
-        if use_instagram_cookies:
+        if private_mode:
             cookie_text = os.environ.get("INSTAGRAM_COOKIES", "").strip()
             if not cookie_text:
-                raise RuntimeError("Instagram cookies are not configured. Add INSTAGRAM_COOKIES in the server environment.")
+                raise RuntimeError("Private Mode is not configured. Add INSTAGRAM_COOKIES in the server environment.")
             cookie_path = task_dir / "private-cookies.txt"
             cookie_path.write_text(cookie_text, encoding="utf-8")
             opts["cookiefile"] = str(cookie_path)
             opts["retries"] = 3
             opts["fragment_retries"] = 10
             opts["user_agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
-        elif is_youtube:
-            yt_cookie_text = os.environ.get("YOUTUBE_COOKIES", "").strip()
-            if yt_cookie_text:
-                cookie_path = task_dir / "youtube-cookies.txt"
-                cookie_path.write_text(yt_cookie_text, encoding="utf-8")
-                opts["cookiefile"] = str(cookie_path)
-                opts["retries"] = 3
-                opts["fragment_retries"] = 10
         if quality == "audio":
             opts["postprocessors"] = [{
                 "key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"
@@ -122,8 +108,8 @@ def run_download(task_id, url, quality, private_mode=False):
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
             title = info.get("title", "Your video")
-        if cookie_path is not None:
-            cookie_path.unlink(missing_ok=True)
+        if private_mode:
+            (task_dir / "private-cookies.txt").unlink(missing_ok=True)
         outputs = [p for p in task_dir.iterdir()
                    if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
         if not outputs:
@@ -134,15 +120,8 @@ def run_download(task_id, url, quality, private_mode=False):
                                   created_at=time.time())
     except Exception as exc:
         shutil.rmtree(task_dir, ignore_errors=True)
-        message = str(exc)
-        if "Sign in to confirm" in message and "not a bot" in message:
-            message = (
-                "YouTube requires sign-in cookies on this server. "
-                "Export YouTube cookies in Netscape format, add them to the "
-                "YOUTUBE_COOKIES environment variable, and redeploy."
-            )
         with LOCK:
-            TASKS[task_id].update(status="error", message=message[:350],
+            TASKS[task_id].update(status="error", message=str(exc)[:350],
                                   created_at=time.time())
 
 
