@@ -134,8 +134,15 @@ def run_download(task_id, url, quality, private_mode=False):
                                   created_at=time.time())
     except Exception as exc:
         shutil.rmtree(task_dir, ignore_errors=True)
+        message = str(exc)
+        if "Sign in to confirm" in message and "not a bot" in message:
+            message = (
+                "YouTube requires sign-in cookies on this server. "
+                "Export YouTube cookies in Netscape format, add them to the "
+                "YOUTUBE_COOKIES environment variable, and redeploy."
+            )
         with LOCK:
-            TASKS[task_id].update(status="error", message=str(exc)[:350],
+            TASKS[task_id].update(status="error", message=message[:350],
                                   created_at=time.time())
 
 
