@@ -5,10 +5,6 @@ const pasteBtn = document.getElementById("pasteBtn");
 const area = document.getElementById("progressArea");
 const statusText = document.getElementById("statusText");
 const resultText = document.getElementById("resultText");
-const privateMode = document.getElementById("privateMode");
-const privatePassword = document.getElementById("privatePassword");
-const privatePasswordWrap = document.getElementById("privatePasswordWrap");
-privateMode.addEventListener("change", () => { privatePasswordWrap.hidden = !privateMode.checked; });
 
 pasteBtn.addEventListener("click", async () => {
   try { urlInput.value = await navigator.clipboard.readText(); }
@@ -25,12 +21,11 @@ button.addEventListener("click", async () => {
   try {
     const response = await fetch("/api/download", {
       method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({url, quality: quality.value, private_mode: privateMode.checked, private_password: privateMode.checked ? privatePassword.value : ""})
+      body: JSON.stringify({url, quality: quality.value})
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not start download.");
     await poll(data.task_id);
-    privatePassword.value = "";
   } catch (err) {
     statusText.textContent = "Unable to process link";
     resultText.textContent = err.message;
